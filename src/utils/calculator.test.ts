@@ -202,6 +202,25 @@ describe('不変条件（決まった乱数で 20,000 件）', () => {
   });
 });
 
+// 「端数調整あり」で、推奨価格の利益率が理想利益率に届かない入力
+const SHORTFALL: FormValues = {
+  ...DEFAULTS,
+  partsCost: 300,
+  minimumProfit: 300,
+  roundingMode: 'psychological',
+};
+
+describe('既知の不具合の前提（いまの挙動の記録）', () => {
+  // 下の it.fails が「別の理由で失敗している」ことにならないよう、前提を通常のテストで固定する。
+  it('端数調整あり: 総原価 900 円・理想利益率 30% で、推奨価格は 1,200 円（利益率 25%）になる', () => {
+    const r = calculate(SHORTFALL);
+    expect(r.totalCost).toBe(900);
+    expect(r.recommendedPrice).toBe(1200);
+    expect(r.profitRateAtRecommended).toBeCloseTo(0.25, 12);
+    expect(r.profitRateAtRecommended).toBeLessThan(SHORTFALL.idealProfitRate);
+  });
+});
+
 describe('既知の不具合（直すまで失敗するのが正しい）', () => {
   it.fails('誤差: 制作 23 分 × 時給 1,200 円は 460 円（現状は 461 円）', () => {
     const r = calculate({
@@ -225,17 +244,9 @@ describe('既知の不具合（直すまで失敗するのが正しい）', () =
   });
 
   it.fails('端数調整あり: 理想利益率に届かない推奨価格には警告が出る（現状は出ない）', () => {
-    // 総原価 1,150 円・希望利益 300 円・理想利益率 30%。
-    // 推奨価格は 1,500 円（利益率 約 23%）になるが、何も知らせない。
-    const v: FormValues = {
-      ...DEFAULTS,
-      partsCost: 550,
-      minimumProfit: 300,
-      roundingMode: 'psychological',
-    };
-    const r = calculate(v);
-    expect(r.recommendedPrice).toBe(1500);
-    expect(r.profitRateAtRecommended).toBeLessThan(v.idealProfitRate);
+    // 総原価 900 円・希望利益 300 円・理想利益率 30%。
+    // 推奨価格は 1,200 円（利益率 25%）になるが、何も知らせない。
+    const r = calculate(SHORTFALL);
     expect(r.warnings.length).toBeGreaterThan(0);
   });
 
